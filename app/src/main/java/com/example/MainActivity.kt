@@ -144,7 +144,7 @@ class AppViewModel(context: Context) : ViewModel() {
       putString("supportEmail", newSettings.supportEmail)
       putString("welcomeTitle", newSettings.welcomeTitle)
       putString("welcomeSubtitle", newSettings.welcomeSubtitle)
-      apply()
+      commit()
     }
     _uiState.update { it.copy(settings = newSettings) }
   }
