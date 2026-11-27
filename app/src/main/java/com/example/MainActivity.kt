@@ -3,6 +3,7 @@ package com.example
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.theme.AppThemeColor
 import com.example.ui.theme.MyApplicationTheme
@@ -45,7 +47,8 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      val viewModel: AppViewModel = viewModel()
+      val context = applicationContext
+      val viewModel: AppViewModel = viewModel(factory = AppViewModelFactory(context))
       val uiState by viewModel.uiState.collectAsState()
 
       MyApplicationTheme(
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
   }
 }
 
-// --- Data Models & ViewModel ---
+// --- Data Models & ViewModel with Permanent Persistence ---
 
 enum class Language { PERSIAN, ENGLISH }
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
@@ -76,12 +79,9 @@ data class ChatMessage(val id: String, val sender: String, val text: String, val
 data class ConfigItem(val id: String, val name: String, val protocol: String, val country: String, val ping: String, val configString: String, val isFree: Boolean, val price: String)
 data class TutorialItem(val id: String, val title: String, val category: String, val level: String, val description: String, val content: String)
 data class AppSettingsData(
-  val supportPhone: String = "021-88888888",
-  val supportEmail: String = "support@hamidhub.ir",
-  val contactAddress: String = "تهران، خیابان ولیعصر، برج فناوری",
+  val supportEmail: String = "B4GHUB@gmail.com",
   val welcomeTitle: String = "خوش آمدید، کاربر عزیز!",
-  val welcomeSubtitle: String = "خرید و فروش کانفیگ + کانفیگ‌های رایگان",
-  val supportGreeting: String = "سلام! من حمید هستم. چطور می‌توانم در بخش کانفیگ‌ها و آموزش برنامه‌نویسی به شما کمک کنم؟"
+  val welcomeSubtitle: String = "خرید و فروش کانفیگ + کانفیگ‌های رایگان"
 )
 
 data class AppUiState(
@@ -108,8 +108,18 @@ data class AppUiState(
   val searchQuery: String = ""
 )
 
-class AppViewModel : ViewModel() {
-  private val _uiState = MutableStateFlow(AppUiState())
+class AppViewModel(context: Context) : ViewModel() {
+  private val prefs: SharedPreferences = context.getSharedPreferences("HamidHubPrefs", Context.MODE_PRIVATE)
+
+  private val _uiState = MutableStateFlow(
+    AppUiState(
+      settings = AppSettingsData(
+        supportEmail = prefs.getString("supportEmail", "B4GHUB@gmail.com") ?: "B4GHUB@gmail.com",
+        welcomeTitle = prefs.getString("welcomeTitle", "خوش آمدید، کاربر عزیز!") ?: "خوش آمدید، کاربر عزیز!",
+        welcomeSubtitle = prefs.getString("welcomeSubtitle", "خرید و فروش کانفیگ + کانفیگ‌های رایگان") ?: "خرید و فروش کانفیگ + کانفیگ‌های رایگان"
+      )
+    )
+  )
   val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
   fun setTab(index: Int) { _uiState.update { it.copy(currentTab = index) } }
@@ -130,6 +140,12 @@ class AppViewModel : ViewModel() {
   }
 
   fun updateSettings(newSettings: AppSettingsData) {
+    prefs.edit().apply {
+      putString("supportEmail", newSettings.supportEmail)
+      putString("welcomeTitle", newSettings.welcomeTitle)
+      putString("welcomeSubtitle", newSettings.welcomeSubtitle)
+      apply()
+    }
     _uiState.update { it.copy(settings = newSettings) }
   }
 
@@ -158,7 +174,17 @@ class AppViewModel : ViewModel() {
   }
 }
 
-// --- Main Scaffold & Tabs ---
+class AppViewModelFactory(private val context: Context) : ViewModelProvider.Factory {
+  override fun <T : ViewModel> create(modelClass: Class<T>): T {
+    if (modelClass.isAssignableFrom(AppViewModel::class.java)) {
+      @Suppress("UNCHECKED_CAST")
+      return AppViewModel(context) as T
+    }
+    throw IllegalArgumentException("Unknown ViewModel class")
+  }
+}
+
+// --- Main App Scaffold & Tabs ---
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -318,7 +344,7 @@ fun SupportScreen(viewModel: AppViewModel) {
       Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Default.SupportAgent, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = if (isFa) "پشتیبانی و تماس: ${state.settings.supportPhone} | ${state.settings.supportEmail}" else "Support: ${state.settings.supportPhone}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
+        Text(text = if (isFa) "ایمیل پشتیبانی: ${state.settings.supportEmail}" else "Support Email: ${state.settings.supportEmail}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
         Spacer(modifier = Modifier.height(4.dp))
         Text(text = "درست شده از طرف حمید", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
       }
@@ -495,7 +521,7 @@ fun TutorialsScreen(viewModel: AppViewModel) {
   }
 }
 
-// --- Screen 5: OwnerControlScreen (با قابلیت تغییر متن‌ها، شماره، ایمیل و مدیریت کامل) ---
+// --- Screen 5: OwnerControlScreen ---
 
 @Composable
 fun OwnerControlScreen(viewModel: AppViewModel) {
@@ -507,8 +533,7 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
   var ownerPassInput by remember { mutableStateOf("") }
   var loginError by remember { mutableStateOf(false) }
 
-  // Editable settings fields
-  var phoneInput by remember { mutableStateOf(state.settings.supportPhone) }
+  // Editable settings fields (Support Email without phone)
   var emailInput by remember { mutableStateOf(state.settings.supportEmail) }
   var welcomeTitleInput by remember { mutableStateOf(state.settings.welcomeTitle) }
   var welcomeSubInput by remember { mutableStateOf(state.settings.welcomeSubtitle) }
@@ -596,27 +621,19 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
               }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = if (isFa) "کنترل کامل متن‌ها، شماره تلفن، ایمیل و کانفیگ‌ها" else "Full control over app texts and configs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+            Text(text = if (isFa) "کنترل دائمی ایمیل پشتیبانی و متن‌ها" else "Permanent settings control.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
           }
         }
       }
 
-      // Edit App Texts, Phone & Email
+      // Edit App Texts & Email (Permanent SharedPreferences persistence)
       item {
         Card(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(16.dp)
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text = if (isFa) "ویرایش اطلاعات و متن‌های برنامه" else "Edit App Texts & Contacts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-
-            OutlinedTextField(
-              value = phoneInput,
-              onValueChange = { phoneInput = it },
-              label = { Text(if (isFa) "شماره تلفن پشتیبانی" else "Support Phone") },
-              modifier = Modifier.fillMaxWidth(),
-              singleLine = true
-            )
+            Text(text = if (isFa) "ویرایش پایدار ایمیل و متن‌ها" else "Edit Persistent Settings", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
 
             OutlinedTextField(
               value = emailInput,
@@ -629,7 +646,7 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
             OutlinedTextField(
               value = welcomeTitleInput,
               onValueChange = { welcomeTitleInput = it },
-              label = { Text(if (isFa) "عنوان خوش‌آمدگویی صفحه اصلی" else "Welcome Title") },
+              label = { Text(if (isFa) "عنوان خوش‌آمدگویی" else "Welcome Title") },
               modifier = Modifier.fillMaxWidth(),
               singleLine = true
             )
@@ -637,7 +654,7 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
             OutlinedTextField(
               value = welcomeSubInput,
               onValueChange = { welcomeSubInput = it },
-              label = { Text(if (isFa) "متن زیرعنوان صفحه اصلی" else "Welcome Subtitle") },
+              label = { Text(if (isFa) "زیرعنوان صفحه اصلی" else "Welcome Subtitle") },
               modifier = Modifier.fillMaxWidth(),
               singleLine = true
             )
@@ -646,19 +663,18 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
               onClick = {
                 viewModel.updateSettings(
                   state.settings.copy(
-                    supportPhone = phoneInput,
                     supportEmail = emailInput,
                     welcomeTitle = welcomeTitleInput,
                     welcomeSubtitle = welcomeSubInput
                   )
                 )
-                Toast.makeText(context, if (isFa) "تغییرات با موفقیت ذخیره شد!" else "Changes saved successfully!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, if (isFa) "تغییرات به صورت دائمی ذخیره شد!" else "Changes saved permanently!", Toast.LENGTH_SHORT).show()
               },
               modifier = Modifier.fillMaxWidth()
             ) {
               Icon(Icons.Default.Save, contentDescription = null)
               Spacer(modifier = Modifier.width(8.dp))
-              Text(text = if (isFa) "ذخیره تغییرات متن‌ها" else "Save Text Changes")
+              Text(text = if (isFa) "ذخیره دائمی تغییرات" else "Save Permanently")
             }
           }
         }
