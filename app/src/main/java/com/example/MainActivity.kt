@@ -501,6 +501,7 @@ fun TutorialsScreen(viewModel: AppViewModel) {
 fun OwnerControlScreen(viewModel: AppViewModel) {
   val state by viewModel.uiState.collectAsState()
   val isFa = state.language == Language.PERSIAN
+  val context = LocalContext.current
 
   var ownerIdInput by remember { mutableStateOf("") }
   var ownerPassInput by remember { mutableStateOf("") }
@@ -529,7 +530,7 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
       Spacer(modifier = Modifier.height(16.dp))
       Text(text = if (isFa) "ورود به بخش مدیریت انحصاری" else "Owner Access Login", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
       Spacer(modifier = Modifier.height(8.dp))
-      Text(text = if (isFa) "برای کنترل کامل برنامه و ویرایش متن‌ها و کانفیگ‌ها، آیدی و رمز عبور را وارد کنید." else "Enter ID and password for full control.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.outline)
+      Text(text = if (isFa) "برای کنترل کامل برنامه و ویرایش متن‌ها و کانفیگ‌ها، آیدی و رمز عبور خود را وارد کنید." else "Enter ID and password for full control.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.outline)
 
       Spacer(modifier = Modifier.height(24.dp))
 
@@ -651,10 +652,7 @@ fun OwnerControlScreen(viewModel: AppViewModel) {
                     welcomeSubtitle = welcomeSubInput
                   )
                 )
-                Toast.makeText(viewModel as? Context ?: android.os.Handler(android.os.Looper.getMainLooper()).let {
-                  // context toast
-                  null
-                }, "تغییرات ذخیره شد!", Toast.LENGTH_SHORT)
+                Toast.makeText(context, if (isFa) "تغییرات با موفقیت ذخیره شد!" else "Changes saved successfully!", Toast.LENGTH_SHORT).show()
               },
               modifier = Modifier.fillMaxWidth()
             ) {
